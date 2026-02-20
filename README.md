@@ -15,18 +15,45 @@ then produces console summaries and structured JSON reports.
 python3 -m venv .venv
 source .venv/bin/activate
 
-# 2. Install the package in editable mode with dev dependencies
-pip install -e ".[dev]"
+# 2. Install with dev + YAML config support
+pip install -e ".[dev,config]"
 ```
 
 ## Run an Analysis
 
 ```bash
-# Analyse the included sample log
+# Analyse the included sample log (default thresholds)
 soc-triage analyze --file data/sample_logs/auth.log.sample
+
+# Override thresholds with a YAML config file
+soc-triage analyze --file data/sample_logs/auth.log.sample --config my_thresholds.yaml
 
 # Save the JSON report to a custom directory
 soc-triage analyze --file data/sample_logs/auth.log.sample --output-dir /tmp/reports
+```
+
+## Configuration
+
+Detection thresholds can be overridden at runtime with a YAML file passed to `--config`.
+All keys are optional — omitted keys fall back to built-in defaults.
+
+```yaml
+# my_thresholds.yaml
+brute_force_window_minutes: 5      # default: 10
+brute_force_threshold_medium: 3    # default: 5
+brute_force_threshold_high: 8      # default: 10
+brute_force_threshold_critical: 15 # default: 20
+repeated_auth_threshold: 8         # default: 10
+invalid_user_threshold_medium: 2   # default: 3
+invalid_user_threshold_high: 7     # default: 10
+```
+
+All values must be integers. Unknown keys and wrong types are rejected with a clear error message.
+
+PyYAML is required only when `--config` is used:
+
+```bash
+pip install 'soc-triage[config]'
 ```
 
 ## Development

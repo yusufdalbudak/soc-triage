@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 from soc_triage.config import TriageConfig
+from soc_triage.config_loader import ConfigError, load_config
 from soc_triage.detectors.brute_force import BruteForceDetector
 from soc_triage.detectors.invalid_user import InvalidUserDetector
 from soc_triage.detectors.repeated_auth import RepeatedAuthDetector
@@ -18,7 +19,18 @@ def cmd_analyze(args: argparse.Namespace) -> int:
         print(f"Error: file not found: {log_file}", file=sys.stderr)
         return 1
 
-    config = TriageConfig()
+    if args.config is not None:
+        try:
+            config = load_config(Path(args.config))
+        except FileNotFoundError:
+            print(f"Error: config file not found: {args.config}", file=sys.stderr)
+            return 1
+        except ConfigError as exc:
+            print(f"Config error: {exc}", file=sys.stderr)
+            return 1
+    else:
+        config = TriageConfig()
+
     events = list(AuthLogParser(log_file).parse())
 
     detectors = [
@@ -55,6 +67,12 @@ def main() -> None:
         "--output-dir",
         default="reports",
         help="Directory for JSON reports (default: reports/)",
+    )
+    analyze.add_argument(
+        "--config",
+        default=None,
+        metavar="PATH",
+        help="Optional YAML file to override detection thresholds",
     )
 
     args = parser.parse_args()

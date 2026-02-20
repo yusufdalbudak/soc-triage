@@ -46,13 +46,19 @@ Install in editable mode first:
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev,config]"
 ```
 
-Analyse the bundled sample auth log:
+Analyse the bundled sample auth log (default thresholds):
 
 ```bash
 soc-triage analyze --file data/sample_logs/auth.log.sample
+```
+
+Analyse with a YAML threshold override file:
+
+```bash
+soc-triage analyze --file data/sample_logs/auth.log.sample --config my_thresholds.yaml
 ```
 
 Save the JSON report to a custom directory:
@@ -63,7 +69,7 @@ soc-triage analyze --file data/sample_logs/auth.log.sample --output-dir /tmp/rep
 
 JSON reports are written automatically to `reports/<YYYYMMDD_HHMMSS>_auth.json`. The `reports/` directory is git-ignored.
 
-> **Phase 2 (not yet implemented):** Nginx access log support will use `--log-type nginx --file data/sample_logs/nginx_access.log.sample` once `soc_triage/parsers/nginx.py` and its detectors exist.
+> **Phase 2B (not yet implemented):** Nginx access log support will use `--log-type nginx --file data/sample_logs/nginx_access.log.sample` once `soc_triage/parsers/nginx.py` and its detectors exist.
 
 ---
 
@@ -159,7 +165,7 @@ first-lab/
 ## Development Rules
 
 - Work only inside this repository; never modify parent directories
-- No runtime dependencies beyond Python stdlib
+- No runtime dependencies beyond Python stdlib; `PyYAML` is optional and only imported inside `config_loader.py` when `--config` is used
 - Every new detector requires at least one fixture-based pytest test
 - Every new parser requires regex unit tests covering valid lines and malformed lines
 - Severity levels are: `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` — use them consistently

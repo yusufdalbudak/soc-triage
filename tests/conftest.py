@@ -14,6 +14,55 @@ def sample_auth_log() -> Path:
 
 
 @pytest.fixture
+def sample_nginx_log() -> Path:
+    return FIXTURES_DIR / "nginx_access.log.sample"
+
+
+@pytest.fixture
+def high_volume_events() -> list[LogEvent]:
+    """110 HTTP_REQUEST events from 203.0.113.50 within a 2-minute window."""
+    base = datetime(2024, 1, 10, 1, 0, 0)
+    return [
+        LogEvent(
+            timestamp=base + timedelta(seconds=i),
+            source_ip="203.0.113.50",
+            username="-",
+            event_type=EventType.HTTP_REQUEST,
+            raw_line=(
+                f"203.0.113.50 - - [10/Jan/2024:01:00:{i:02d} +0000] "
+                f'"GET / HTTP/1.1" 200 5120 "-" "python-requests/2.28.0"'
+            ),
+            method="GET",
+            path="/",
+            status_code=200,
+        )
+        for i in range(110)
+    ]
+
+
+@pytest.fixture
+def probing_events() -> list[LogEvent]:
+    """60 HTTP_REQUEST events from 198.51.100.20: unique paths, 404, 8 s apart."""
+    base = datetime(2024, 1, 10, 0, 2, 0)
+    return [
+        LogEvent(
+            timestamp=base + timedelta(seconds=i * 8),
+            source_ip="198.51.100.20",
+            username="-",
+            event_type=EventType.HTTP_REQUEST,
+            raw_line=(
+                f"198.51.100.20 - - [10/Jan/2024:00:02:{i * 8:02d} +0000] "
+                f'"GET /probe/{i} HTTP/1.1" 404 162 "-" "curl/7.68.0"'
+            ),
+            method="GET",
+            path=f"/probe/{i}",
+            status_code=404,
+        )
+        for i in range(60)
+    ]
+
+
+@pytest.fixture
 def brute_force_events() -> list[LogEvent]:
     """12 FAILED_PASSWORD events from 192.168.1.100 all within a 2-minute window."""
     base = datetime(2024, 1, 15, 3, 22, 0)

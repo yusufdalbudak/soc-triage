@@ -11,11 +11,15 @@ def write_json_report(
     log_file: Path,
     total_events: int,
     output_dir: Path = Path("reports"),
+    log_type: str = "auth",
 ) -> Path:
-    """Serialise findings and risk scores to a timestamped JSON file."""
+    """Serialise findings and risk scores to a timestamped JSON file.
+
+    The filename encodes the log type: <YYYYMMDD_HHMMSS>_<log_type>.json
+    """
     output_dir.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    output_path = output_dir / f"{timestamp}_auth.json"
+    output_path = output_dir / f"{timestamp}_{log_type}.json"
 
     severity_counts: dict[str, int] = {}
     for f in findings:
@@ -25,6 +29,7 @@ def write_json_report(
         "meta": {
             "run_timestamp": datetime.now().isoformat(),
             "log_file": str(log_file.resolve()),
+            "log_type": log_type,
             "total_events_parsed": total_events,
             "tool": "soc-triage",
             "version": "0.1.0",

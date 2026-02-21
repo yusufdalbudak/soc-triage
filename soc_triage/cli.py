@@ -4,13 +4,35 @@ from pathlib import Path
 
 from soc_triage.config import TriageConfig
 from soc_triage.config_loader import ConfigError, load_config
+from soc_triage.detectors.base import Detector
 from soc_triage.detectors.brute_force import BruteForceDetector
+from soc_triage.detectors.endpoint_probing import EndpointProbingDetector
+from soc_triage.detectors.high_volume import HighVolumeDetector
 from soc_triage.detectors.invalid_user import InvalidUserDetector
 from soc_triage.detectors.repeated_auth import RepeatedAuthDetector
 from soc_triage.parsers.auth_log import AuthLogParser
+from soc_triage.parsers.base import LogParser
+from soc_triage.parsers.nginx import NginxParser
 from soc_triage.reporters.console import print_summary
 from soc_triage.reporters.json_reporter import write_json_report
 from soc_triage.scoring import score_findings
+
+
+def _build_pipeline(
+    log_type: str, log_file: Path, config: TriageConfig
+) -> tuple[LogParser, list[Detector]]:
+    """Return (parser, detectors) for the given log type."""
+    if log_type == "nginx":
+        return NginxParser(log_file), [
+            HighVolumeDetector(config),
+            EndpointProbingDetector(config),
+        ]
+    # default: auth
+    return AuthLogParser(log_file), [
+        BruteForceDetector(config),
+        RepeatedAuthDetector(config),
+        InvalidUserDetector(config),
+    ]
 
 
 def cmd_analyze(args: argparse.Namespace) -> int:
@@ -31,19 +53,17 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     else:
         config = TriageConfig()
 
-    events = list(AuthLogParser(log_file).parse())
+    parser, detectors = _build_pipeline(args.log_type, log_file, config)
+    events = list(parser.parse())
 
-    detectors = [
-        BruteForceDetector(config),
-        RepeatedAuthDetector(config),
-        InvalidUserDetector(config),
-    ]
     findings: list = []
     for detector in detectors:
         findings.extend(detector.detect(events))
 
     scores = score_findings(findings, config)
-    report_path = write_json_report(findings, scores, log_file, len(events), Path(args.output_dir))
+    report_path = write_json_report(
+        findings, scores, log_file, len(events), Path(args.output_dir), args.log_type
+    )
     print_summary(findings, scores, len(events), str(report_path))
     return 0
 
@@ -60,7 +80,7 @@ def main() -> None:
     analyze.add_argument(
         "--log-type",
         default="auth",
-        choices=["auth"],
+        choices=["auth", "nginx"],
         help="Log format type (default: auth)",
     )
     analyze.add_argument(

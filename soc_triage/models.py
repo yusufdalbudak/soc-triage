@@ -14,6 +14,7 @@ class EventType(StrEnum):
     FAILED_PASSWORD = "FAILED_PASSWORD"
     INVALID_USER = "INVALID_USER"
     AUTH_FAILURE = "AUTH_FAILURE"
+    HTTP_REQUEST = "HTTP_REQUEST"
 
 
 @dataclass
@@ -23,6 +24,12 @@ class LogEvent:
     username: str
     event_type: EventType
     raw_line: str
+    # Nginx-specific fields — None for all auth events
+    method: str | None = None
+    path: str | None = None
+    status_code: int | None = None
+    user_agent: str | None = None
+    referrer: str | None = None
 
 
 @dataclass

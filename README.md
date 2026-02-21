@@ -1,8 +1,9 @@
 # SOC Log Triage CLI
 
-A defensive command-line tool for analysing Linux authentication logs (`auth.log` / sshd).
-Detects brute-force bursts, repeated authentication failures, and invalid-user probing —
-then produces console summaries and structured JSON reports.
+A defensive command-line tool for analysing Linux authentication logs (`auth.log` / sshd) and
+Nginx access logs. Detects brute-force bursts, repeated authentication failures, invalid-user
+probing, high-volume HTTP floods, and endpoint scanning — then produces console summaries and
+structured JSON reports.
 
 **This tool is passive and read-only. It performs no network activity and contains no offensive code.**
 
@@ -22,8 +23,11 @@ pip install -e ".[dev,config]"
 ## Run an Analysis
 
 ```bash
-# Analyse the included sample log (default thresholds)
+# Analyse the included sample auth log (default thresholds)
 soc-triage analyze --file data/sample_logs/auth.log.sample
+
+# Analyse the included sample Nginx log
+soc-triage analyze --log-type nginx --file data/sample_logs/nginx_access.log.sample
 
 # Override thresholds with a YAML config file
 soc-triage analyze --file data/sample_logs/auth.log.sample --config my_thresholds.yaml
@@ -46,6 +50,8 @@ brute_force_threshold_critical: 15 # default: 20
 repeated_auth_threshold: 8         # default: 10
 invalid_user_threshold_medium: 2   # default: 3
 invalid_user_threshold_high: 7     # default: 10
+high_volume_threshold_medium: 50   # default: 100
+endpoint_probing_404_threshold_high: 30  # default: 50
 ```
 
 All values must be integers. Unknown keys and wrong types are rejected with a clear error message.
@@ -77,21 +83,31 @@ ruff format --check .
 
 ## Detection Rules
 
+### Auth log (`--log-type auth`)
+
 | Detector | Trigger | Severity |
 |---|---|---|
 | `BruteForceDetector` | ≥5 failed logins from same IP within 10 min | MEDIUM – CRITICAL |
 | `RepeatedAuthDetector` | ≥10 total auth failures from same IP | MEDIUM – HIGH |
 | `InvalidUserDetector` | Any attempt for a non-existent user | LOW – HIGH |
 
+### Nginx access log (`--log-type nginx`)
+
+| Detector | Trigger | Severity |
+|---|---|---|
+| `HighVolumeDetector` | ≥100 requests from same IP within 5 min | MEDIUM – CRITICAL |
+| `EndpointProbingDetector` | ≥20 HTTP 404s from same IP within 10 min | MEDIUM – CRITICAL |
+| `EndpointProbingDetector` | ≥30 unique paths from same IP within 10 min | MEDIUM |
+
 ## Output
 
 Console output is printed to stdout with ANSI colour coding.
 
-JSON reports are written to `reports/<YYYYMMDD_HHMMSS>_auth.json` and follow this schema:
+JSON reports are written to `reports/<YYYYMMDD_HHMMSS>_<log_type>.json` and follow this schema:
 
 ```json
 {
-  "meta":          { "run_timestamp", "log_file", "total_events_parsed", "tool", "version" },
+  "meta":          { "run_timestamp", "log_file", "log_type", "total_events_parsed", "tool", "version" },
   "summary":       { "total_findings", "findings_by_severity", "ips_analysed" },
   "ip_risk_scores": [ { "ip", "score", "risk_label" } ],
   "findings":      [ { "severity", "detector", "source_ip", "description", "recommendation", "evidence" } ]

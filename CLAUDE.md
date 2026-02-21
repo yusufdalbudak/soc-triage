@@ -32,7 +32,7 @@ If a request would require adding any of the above, refuse and explain why.
 | Log type | Format | Parser module | Phase |
 |---|---|---|---|
 | Linux auth.log / sshd | Syslog-style text | `soc_triage/parsers/auth_log.py` | 1 — implemented |
-| Nginx access log | Combined Log Format | `soc_triage/parsers/nginx.py` | 2 — not yet implemented |
+| Nginx access log | Combined Log Format | `soc_triage/parsers/nginx.py` | 2 — implemented |
 
 New log types are added by subclassing `soc_triage/parsers/base.py:LogParser`.
 
@@ -55,21 +55,19 @@ Analyse the bundled sample auth log (default thresholds):
 soc-triage analyze --file data/sample_logs/auth.log.sample
 ```
 
+Analyse the bundled sample Nginx log:
+
+```bash
+soc-triage analyze --log-type nginx --file data/sample_logs/nginx_access.log.sample
+```
+
 Analyse with a YAML threshold override file:
 
 ```bash
 soc-triage analyze --file data/sample_logs/auth.log.sample --config my_thresholds.yaml
 ```
 
-Save the JSON report to a custom directory:
-
-```bash
-soc-triage analyze --file data/sample_logs/auth.log.sample --output-dir /tmp/reports
-```
-
-JSON reports are written automatically to `reports/<YYYYMMDD_HHMMSS>_auth.json`. The `reports/` directory is git-ignored.
-
-> **Phase 2B (not yet implemented):** Nginx access log support will use `--log-type nginx --file data/sample_logs/nginx_access.log.sample` once `soc_triage/parsers/nginx.py` and its detectors exist.
+JSON reports are written automatically to `reports/<YYYYMMDD_HHMMSS>_<log_type>.json`. The `reports/` directory is git-ignored.
 
 ---
 
@@ -118,33 +116,46 @@ first-lab/
 │
 ├── data/
 │   └── sample_logs/
-│       └── auth.log.sample     # synthetic sshd log used for manual runs
+│       ├── auth.log.sample             # synthetic sshd log (54 events)
+│       └── nginx_access.log.sample     # synthetic nginx log (175 events)
 │
 ├── soc_triage/
-│   ├── cli.py                  # argparse entry point
+│   ├── cli.py                  # argparse entry point; _build_pipeline selects parser+detectors
 │   ├── config.py               # TriageConfig dataclass + defaults
+│   ├── config_loader.py        # load_config() — YAML override; PyYAML optional
 │   ├── models.py               # LogEvent, Finding, IPRiskScore, Severity, EventType
 │   ├── scoring.py              # per-IP risk score aggregation
 │   ├── parsers/
 │   │   ├── base.py             # abstract LogParser
-│   │   └── auth_log.py         # Phase 1 — sshd / auth.log parser
+│   │   ├── auth_log.py         # Phase 1 — sshd / auth.log parser
+│   │   └── nginx.py            # Phase 2 — Nginx CLF parser
 │   ├── detectors/
 │   │   ├── base.py             # abstract Detector
-│   │   ├── brute_force.py      # sliding-window burst detection
+│   │   ├── brute_force.py      # sliding-window SSH burst detection
 │   │   ├── repeated_auth.py    # lifetime failure count per IP
-│   │   └── invalid_user.py     # non-existent username attempts
+│   │   ├── invalid_user.py     # non-existent username attempts
+│   │   ├── high_volume.py      # HTTP request volume burst (nginx)
+│   │   └── endpoint_probing.py # 404 burst + path diversity (nginx)
 │   └── reporters/
 │       ├── console.py          # ANSI summary to stdout
-│       └── json_reporter.py    # reports/<timestamp>_auth.json
+│       └── json_reporter.py    # reports/<timestamp>_<log_type>.json
 │
 ├── tests/
-│   ├── conftest.py             # shared fixtures (Path to sample log, event lists)
+│   ├── conftest.py             # shared fixtures (Paths + event lists)
 │   ├── fixtures/
-│   │   └── auth.log.sample     # test-isolated copy of the synthetic log
+│   │   ├── auth.log.sample
+│   │   ├── nginx_access.log.sample
+│   │   ├── valid_override.yaml
+│   │   ├── unknown_key.yaml
+│   │   └── wrong_type.yaml
 │   ├── test_parsers.py
 │   ├── test_detectors.py
 │   ├── test_scoring.py
-│   └── test_integration.py
+│   ├── test_integration.py
+│   ├── test_config_loader.py
+│   ├── test_nginx_parser.py
+│   ├── test_nginx_detectors.py
+│   └── test_nginx_integration.py
 │
 └── reports/                    # git-ignored; created at runtime
     └── .gitkeep
@@ -157,8 +168,10 @@ first-lab/
 - **Data flow**: log file → Parser → `list[LogEvent]` → Detectors → `list[Finding]` → Reporters
 - **`LogEvent`** and **`Finding`** are plain dataclasses defined in `models.py`; all modules share these types
 - **Detectors are stateless**: each receives the full event list and returns findings; no shared mutable state
+- **`_build_pipeline`** in `cli.py` maps `--log-type` to the correct `(parser, detectors)` pair — the only place where log type branching occurs
 - **Thresholds** live in `config.py` dataclasses; detectors must not hardcode numeric thresholds
 - **Reporters are independent**: console and JSON reporters both consume the same `list[Finding]`; adding a new output format means adding a reporter, not touching detectors
+- **JSON report filenames** encode the log type: `<YYYYMMDD_HHMMSS>_<log_type>.json`
 
 ---
 

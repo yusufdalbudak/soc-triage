@@ -4,10 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "soc-triage"
-version = "0.1.0"
-description = "Defensive SOC log triage CLI — auth.log and Nginx access log analysis"
+version = "0.2.0"
+description = "Defensive SOC log triage CLI — auth.log and Nginx investigation reporting"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "Jinja2>=3.1,<4",
+    "PyYAML>=6.0",
+]
 
 [project.optional-dependencies]
 config = ["PyYAML>=6.0"]
@@ -15,6 +18,7 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.4",
     "PyYAML>=6.0",
+    "Jinja2>=3.1,<4",
 ]
 
 [project.scripts]
@@ -23,6 +27,12 @@ soc-triage = "soc_triage.cli:main"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["soc_triage*"]
+
+[tool.setuptools.package-data]
+soc_triage = [
+    "enrichment/mitre_mappings.yaml",
+    "reporting/templates/*.html",
+]
 
 [tool.ruff]
 target-version = "py311"
@@ -34,3 +44,6 @@ ignore = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "slow: wheel/venv install smoke tests (skipped in default CI)",
+]

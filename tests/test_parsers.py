@@ -81,7 +81,7 @@ def test_failed_password_for_invalid_user_classified_as_invalid_user(tmp_path):
 def test_accepted_logins_not_parsed(tmp_path):
     log = tmp_path / "t.log"
     log.write_text(
-        "Jan 15 00:30:15 server sshd[4]: Accepted publickey for devops from 10.0.0.5 port 22100 ssh2\n"
+        "Jan 15 00:30:15 server sshd[4]: Accepted publickey for devops from 192.0.2.5 port 22100 ssh2\n"
     )
     assert list(AuthLogParser(log).parse()) == []
 
@@ -90,7 +90,7 @@ def test_hyphenated_username_parsed(tmp_path):
     """Usernames like www-data must be captured by \\S+."""
     log = tmp_path / "t.log"
     log.write_text(
-        "Jan 15 03:44:08 server sshd[5]: Invalid user www-data from 10.10.10.5 port 60009\n"
+        "Jan 15 03:44:08 server sshd[5]: Invalid user www-data from 203.0.113.5 port 60009\n"
     )
     events = list(AuthLogParser(log).parse())
     assert len(events) == 1

@@ -46,7 +46,7 @@ class TestBruteForceDetector:
     def test_fires_on_burst(self, brute_force_events):
         findings = BruteForceDetector(TriageConfig()).detect(brute_force_events)
         assert len(findings) == 1
-        assert findings[0].source_ip == "192.168.1.100"
+        assert findings[0].source_ip == "192.0.2.100"
         assert findings[0].severity in (Severity.HIGH, Severity.CRITICAL)
 
     def test_no_finding_below_threshold(self):
@@ -88,7 +88,7 @@ class TestBruteForceDetector:
 
     def test_source_ip_in_finding(self, brute_force_events):
         findings = BruteForceDetector(TriageConfig()).detect(brute_force_events)
-        assert findings[0].source_ip == "192.168.1.100"
+        assert findings[0].source_ip == "192.0.2.100"
 
     def test_invalid_user_events_ignored(self):
         # BruteForceDetector only looks at FAILED_PASSWORD events
@@ -119,7 +119,7 @@ class TestRepeatedAuthDetector:
     def test_fires_on_slow_spray(self, slow_spray_events):
         findings = RepeatedAuthDetector(TriageConfig()).detect(slow_spray_events)
         assert len(findings) == 1
-        assert findings[0].source_ip == "172.16.0.50"
+        assert findings[0].source_ip == "198.51.100.50"
 
     def test_no_finding_below_threshold(self):
         events = [_fp("1.2.3.4") for _ in range(5)]
@@ -164,7 +164,7 @@ class TestInvalidUserDetector:
     def test_fires_on_invalid_user_events(self, invalid_user_events):
         findings = InvalidUserDetector(TriageConfig()).detect(invalid_user_events)
         assert len(findings) == 1
-        assert findings[0].source_ip == "10.10.10.5"
+        assert findings[0].source_ip == "203.0.113.5"
 
     def test_no_finding_for_zero_events(self):
         assert InvalidUserDetector(TriageConfig()).detect([]) == []

@@ -2,6 +2,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from soc_triage import __version__
 from soc_triage.models import Finding, IPRiskScore
 
 
@@ -32,7 +33,7 @@ def write_json_report(
             "log_type": log_type,
             "total_events_parsed": total_events,
             "tool": "soc-triage",
-            "version": "0.1.0",
+            "version": __version__,
         },
         "summary": {
             "total_findings": len(findings),

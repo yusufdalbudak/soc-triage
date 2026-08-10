@@ -26,7 +26,7 @@ class TestNginxPipelineEventCounts:
 
     def test_benign_ip_not_in_findings(self, sample_nginx_log):
         _, findings, _ = _run_pipeline(sample_nginx_log)
-        assert not any(f.source_ip == "10.0.0.10" for f in findings)
+        assert not any(f.source_ip == "192.0.2.10" for f in findings)
 
     def test_probing_ip_in_findings(self, sample_nginx_log):
         _, findings, _ = _run_pipeline(sample_nginx_log)

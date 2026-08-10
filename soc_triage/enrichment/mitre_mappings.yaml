@@ -1,0 +1,64 @@
+# MITRE ATT&CK analytical context for soc-triage detections.
+# These mappings are contextual aids for analysts — not proof of attacker intent.
+# technique_id / technique_name should match official ATT&CK entries when set.
+# Unknown detections must not invent technique IDs.
+
+version: "1.0"
+disclaimer: >
+  MITRE ATT&CK mapping is analytical context, not proof of attacker intent.
+  Confidence and mapping_type describe the strength of the observational link.
+
+detections:
+  BruteForceDetector:
+    technique_id: T1110.001
+    technique_name: Password Guessing
+    tactic: Credential Access
+    mapping_type: direct
+    confidence: high
+    rationale: >
+      Repeated failed SSH password authentication attempts from a single source
+      IP within a short window are consistent with password guessing behaviour.
+
+  RepeatedAuthDetector:
+    technique_id: T1110.001
+    technique_name: Password Guessing
+    tactic: Credential Access
+    mapping_type: direct
+    confidence: medium
+    rationale: >
+      Elevated lifetime authentication failures from one IP are consistent with
+      password guessing, including slower spray patterns that evade burst windows.
+
+  InvalidUserDetector:
+    technique_id: null
+    technique_name: null
+    tactic: null
+    mapping_type: contextual_candidate
+    confidence: low
+    rationale: >
+      Invalid username probes may indicate credential targeting or username
+      enumeration against the authentication service. This observation alone
+      does not prove host-internal Account Discovery (T1087) activity.
+
+  HighVolumeDetector:
+    technique_id: null
+    technique_name: null
+    tactic: null
+    mapping_type: contextual_candidate
+    confidence: low
+    rationale: >
+      High HTTP request volume can result from scraping, misconfiguration,
+      load testing, or abuse. Traffic volume alone does not establish Network
+      Denial of Service (T1498) intent.
+
+  EndpointProbingDetector:
+    technique_id: T1595.002
+    technique_name: Vulnerability Scanning
+    tactic: Reconnaissance
+    mapping_type: contextual_candidate
+    confidence: medium
+    rationale: >
+      Bursts of HTTP 404 responses and/or high path diversity are consistent
+      with pre-compromise vulnerability or content scanning. Presented as a
+      candidate mapping only; confirm with additional context before treating
+      as established attacker technique use.

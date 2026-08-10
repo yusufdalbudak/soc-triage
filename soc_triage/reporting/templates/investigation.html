@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SOC Investigation Report — soc-triage</title>
+  <style>
+    :root {
+      --navy: #0b1f3a;
+      --navy-mid: #16325c;
+      --ink: #1a2332;
+      --muted: #5b677a;
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --border: #d5dbe5;
+      --low: #2f6fed;
+      --medium: #c98500;
+      --high: #c23b22;
+      --critical: #7a1f6b;
+      --info: #607089;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(180deg, #e8eef7 0%, var(--bg) 220px);
+      line-height: 1.45;
+    }
+    header.hero {
+      background: linear-gradient(135deg, var(--navy) 0%, var(--navy-mid) 100%);
+      color: #f4f7fb;
+      padding: 2rem 1.5rem 1.5rem;
+    }
+    header.hero h1 {
+      margin: 0 0 0.35rem;
+      font-size: 1.75rem;
+      letter-spacing: 0.02em;
+    }
+    header.hero p {
+      margin: 0;
+      max-width: 52rem;
+      color: #d7e0ee;
+      font-size: 0.98rem;
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 1.25rem 1.5rem 3rem; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 0.75rem;
+      margin: 1rem 0 1.5rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 0.9rem 1rem;
+    }
+    .card .label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .card .value { font-size: 1.35rem; font-weight: 700; margin-top: 0.25rem; }
+    section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      margin: 0 0 1rem;
+      padding: 1rem 1.1rem 1.15rem;
+    }
+    section h2 {
+      margin: 0 0 0.75rem;
+      font-size: 1.1rem;
+      color: var(--navy);
+      border-bottom: 2px solid #d9e3f2;
+      padding-bottom: 0.4rem;
+    }
+    .note, .disclaimer, .limitations li {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .disclaimer {
+      border-left: 4px solid var(--navy);
+      padding: 0.6rem 0.8rem;
+      background: #eef3fa;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.45rem 0.5rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      word-break: break-word;
+    }
+    th {
+      color: var(--navy);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .sev {
+      display: inline-block;
+      min-width: 4.5rem;
+      text-align: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.15rem 0.4rem;
+      color: #fff;
+    }
+    .sev-CRITICAL, .sev-critical { background: var(--critical); }
+    .sev-HIGH, .sev-high { background: var(--high); }
+    .sev-MEDIUM, .sev-medium { background: var(--medium); }
+    .sev-LOW, .sev-low { background: var(--low); }
+    .sev-INFO { background: var(--info); }
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      padding: 0.1rem 0.4rem;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      margin-right: 0.25rem;
+    }
+    ul.plain { margin: 0.25rem 0 0; padding-left: 1.2rem; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85em; }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.5rem 1rem;
+      font-size: 0.92rem;
+    }
+    .meta-grid dt { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    .meta-grid dd { margin: 0 0 0.5rem; }
+    @media (max-width: 700px) {
+      table, thead, tbody, th, td, tr { display: block; }
+      thead { display: none; }
+      tr { border-bottom: 1px solid var(--border); margin-bottom: 0.75rem; padding-bottom: 0.5rem; }
+      td { border: 0; padding: 0.2rem 0; }
+      td::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 0.72rem;
+        color: var(--muted);
+        text-transform: uppercase;
+      }
+    }
+    @media print {
+      body { background: #fff; }
+      header.hero { background: var(--navy); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      section, .card { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <h1>soc-triage Investigation Report</h1>
+    <p>{{ report.summary.executive_overview }}</p>
+  </header>
+
+  <div class="wrap">
+    <div class="cards">
+      <div class="card">
+        <div class="label">Events parsed</div>
+        <div class="value">{{ report.meta.total_events_parsed }}</div>
+      </div>
+      <div class="card">
+        <div class="label">Findings</div>
+        <div class="value">{{ report.summary.total_findings }}</div>
+      </div>
+      <div class="card">
+        <div class="label">Suspicious IPs</div>
+        <div class="value">{{ report.summary.suspicious_entities }}</div>
+      </div>
+      <div class="card">
+        <div class="label">Critical findings</div>
+        <div class="value">{{ report.summary.findings_by_severity.CRITICAL }}</div>
+      </div>
+    </div>
+
+    <section>
+      <h2>1. Executive Summary</h2>
+      <p>{{ report.summary.executive_overview }}</p>
+      <p class="note">Risk scores prioritise review; they are not a probability of maliciousness and require analyst validation.</p>
+    </section>
+
+    <section>
+      <h2>2. Input and Analysis Metadata</h2>
+      <dl class="meta-grid">
+        <div><dt>Run timestamp (UTC)</dt><dd>{{ report.meta.run_timestamp }}</dd></div>
+        <div><dt>Log file</dt><dd><code>{{ report.meta.log_file }}</code></dd></div>
+        <div><dt>Log size (bytes)</dt><dd>{{ report.meta.log_file_size_bytes if report.meta.log_file_size_bytes is not none else "—" }}</dd></div>
+        <div><dt>Log SHA-256</dt><dd><code>{{ report.meta.log_file_sha256 or "—" }}</code></dd></div>
+        <div><dt>Log type</dt><dd>{{ report.meta.log_type }}</dd></div>
+        <div><dt>Tool / version</dt><dd>{{ report.meta.tool }} {{ report.meta.version }}</dd></div>
+        <div><dt>Schema</dt><dd>{{ report.schema_version }}</dd></div>
+        <div><dt>Mode</dt><dd>{% if report.meta.offline %}Offline / local{% else %}Online{% endif %}</dd></div>
+      </dl>
+    </section>
+
+    <section>
+      <h2>3. Incident Timeline</h2>
+      <p class="note">
+        Timezone: UTC (Z).
+        Showing {{ report.summary.timeline_events_included }} of {{ report.summary.timeline_events_total }} events
+        (limit {{ report.summary.timeline_limit }}).
+        {% if report.summary.timeline_truncated %}Timeline truncated for report size control.{% endif %}
+        Events without parseable timestamps appear last.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Source IP</th>
+            <th>Event</th>
+            <th>Target/Path</th>
+            <th>Severity</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in report.timeline %}
+          <tr>
+            <td data-label="Timestamp">{{ row.timestamp or "—" }}</td>
+            <td data-label="Source IP">{{ row.source_ip }}</td>
+            <td data-label="Event">{{ row.event }}</td>
+            <td data-label="Target/Path">{{ row.target_or_path or "—" }}</td>
+            <td data-label="Severity"><span class="sev sev-{{ row.severity }}">{{ row.severity }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5">No timeline events.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>4. Severity Distribution</h2>
+      <table>
+        <thead><tr><th>Severity</th><th>Count</th></tr></thead>
+        <tbody>
+          {% for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW"] %}
+          <tr>
+            <td data-label="Severity"><span class="sev sev-{{ sev }}">{{ sev }}</span></td>
+            <td data-label="Count">{{ report.summary.findings_by_severity[sev] }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>5. Suspicious Source IPs</h2>
+      <p class="note">Explainable 0–100 triage scores with component breakdown. Not a maliciousness probability.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Source IP</th>
+            <th>Score</th>
+            <th>Level</th>
+            <th>Breakdown</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entity in report.risk_entities %}
+          <tr>
+            <td data-label="Source IP">{{ entity.source_ip }}</td>
+            <td data-label="Score">{{ entity.risk_score }}</td>
+            <td data-label="Level"><span class="sev sev-{{ entity.risk_level }}">{{ entity.risk_level }}</span></td>
+            <td data-label="Breakdown">
+              severity={{ entity.score_breakdown.severity }},
+              frequency={{ entity.score_breakdown.frequency }},
+              accounts={{ entity.score_breakdown.account_targeting }},
+              diversity={{ entity.score_breakdown.detection_diversity }},
+              burst={{ entity.score_breakdown.burst_intensity }}
+            </td>
+            <td data-label="Notes">
+              {% if entity.low_data_confidence %}<span class="badge">low data confidence</span>{% endif %}
+              {{ entity.analyst_note }}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5">No suspicious entities scored.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>6. Detection Findings</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Severity</th>
+            <th>Detector</th>
+            <th>Source IP</th>
+            <th>Description</th>
+            <th>Recommendation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in report.findings %}
+          <tr>
+            <td data-label="Severity"><span class="sev sev-{{ f.severity }}">{{ f.severity }}</span></td>
+            <td data-label="Detector">{{ f.detector }}</td>
+            <td data-label="Source IP">{{ f.source_ip }}</td>
+            <td data-label="Description">{{ f.description }}</td>
+            <td data-label="Recommendation">{{ f.recommendation }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5">No findings.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>7. MITRE ATT&amp;CK Context</h2>
+      <p class="disclaimer">{{ report.mitre_disclaimer }}</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Detection</th>
+            <th>Technique</th>
+            <th>Tactic</th>
+            <th>Type</th>
+            <th>Confidence</th>
+            <th>Rationale</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in report.mitre_context %}
+          <tr>
+            <td data-label="Detection">{{ m.detection_key }}</td>
+            <td data-label="Technique">
+              {% if m.technique_id %}{{ m.technique_id }} — {{ m.technique_name }}{% else %}— (no technique asserted){% endif %}
+            </td>
+            <td data-label="Tactic">{{ m.tactic or "—" }}</td>
+            <td data-label="Type"><span class="badge">{{ m.mapping_type }}</span></td>
+            <td data-label="Confidence">{{ m.confidence }}</td>
+            <td data-label="Rationale">{{ m.rationale }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6">No MITRE context (no findings).</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>8. Evidence</h2>
+      <p class="note">Evidence snippets are redacted summaries with line/context references where available. Full raw secrets are not included.</p>
+      {% for item in report.evidence %}
+        <p><strong>{{ item.detector }}</strong> / {{ item.source_ip }}
+          <span class="sev sev-{{ item.severity }}">{{ item.severity }}</span><br>
+          {{ item.summary }}
+        </p>
+        <ul class="plain">
+          {% for snip in item.evidence_snippets %}
+          <li><code>{{ snip }}</code></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="note">No evidence items.</p>
+      {% endfor %}
+    </section>
+
+    <section>
+      <h2>9. Recommended Defensive Actions</h2>
+      <ul class="plain">
+        {% for action in report.recommended_actions %}
+        <li>{{ action }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section>
+      <h2>10. Parser Warnings</h2>
+      {% if report.parser_warnings %}
+      <table>
+        <thead><tr><th>Line</th><th>Reason</th></tr></thead>
+        <tbody>
+          {% for w in report.parser_warnings %}
+          <tr>
+            <td data-label="Line">{{ w.line_number }}</td>
+            <td data-label="Reason">{{ w.reason }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="note">No parser warnings.</p>
+      {% endif %}
+    </section>
+
+    <section>
+      <h2>11. Analysis Limitations</h2>
+      <ul class="limitations plain">
+        {% for item in report.limitations %}
+        <li>{{ item }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section>
+      <h2>12. Ethical and Accuracy Disclaimer</h2>
+      <p class="disclaimer">{{ report.disclaimer }}</p>
+    </section>
+  </div>
+</body>
+</html>

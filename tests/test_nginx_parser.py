@@ -10,7 +10,7 @@ _VALID_LINE = (
     '"GET /probe/0 HTTP/1.1" 404 162 "-" "curl/7.68.0"'
 )
 _200_LINE = (
-    "10.0.0.10 - - [10/Jan/2024:08:00:00 +0000] "
+    "192.0.2.10 - - [10/Jan/2024:08:00:00 +0000] "
     '"GET / HTTP/1.1" 200 1234 "https://example.com" "Mozilla/5.0"'
 )
 
@@ -101,11 +101,11 @@ class TestNginxParserSampleFile:
     def test_expected_source_ips(self, sample_nginx_log):
         events = list(NginxParser(sample_nginx_log).parse())
         ips = {e.source_ip for e in events}
-        assert ips == {"10.0.0.10", "198.51.100.20", "203.0.113.50"}
+        assert ips == {"192.0.2.10", "198.51.100.20", "203.0.113.50"}
 
     def test_benign_ip_event_count(self, sample_nginx_log):
         events = list(NginxParser(sample_nginx_log).parse())
-        benign = [e for e in events if e.source_ip == "10.0.0.10"]
+        benign = [e for e in events if e.source_ip == "192.0.2.10"]
         assert len(benign) == 5
 
     def test_probing_ip_event_count(self, sample_nginx_log):

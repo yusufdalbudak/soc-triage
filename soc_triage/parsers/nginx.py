@@ -2,7 +2,7 @@ import re
 from datetime import datetime
 from typing import Iterator
 
-from soc_triage.models import EventType, LogEvent
+from soc_triage.models import EventType, LogEvent, ParserWarning
 from soc_triage.parsers.base import LogParser
 
 # Combined Log Format (with User-Agent / referrer columns)
@@ -31,18 +31,28 @@ class NginxParser(LogParser):
     """Parser for Nginx access logs in Combined Log Format (CLF).
 
     Each successfully parsed line becomes an HTTP_REQUEST LogEvent.
-    All other lines (malformed, comments) are silently skipped.
+    Non-matching non-empty lines record a ParserWarning and are skipped.
     """
 
     def parse(self) -> Iterator[LogEvent]:
+        self.warnings = []
         with open(self.file_path, errors="replace") as fh:
-            for raw in fh:
+            for line_number, raw in enumerate(fh, start=1):
                 line = raw.rstrip("\n")
-                event = self._parse_line(line)
+                if not line.strip() or line.lstrip().startswith("#"):
+                    continue
+                event = self._parse_line(line, line_number)
                 if event is not None:
                     yield event
+                else:
+                    self.warnings.append(
+                        ParserWarning(
+                            line_number=line_number,
+                            reason="Unrecognized or malformed Nginx CLF line skipped",
+                        )
+                    )
 
-    def _parse_line(self, line: str) -> LogEvent | None:
+    def _parse_line(self, line: str, line_number: int) -> LogEvent | None:
         m = _CLF_RE.match(line)
         if not m:
             return None
@@ -66,4 +76,6 @@ class NginxParser(LogParser):
             status_code=status_code,
             referrer=referrer_raw if referrer_raw != "-" else None,
             user_agent=user_agent_raw if user_agent_raw != "-" else None,
+            line_number=line_number,
+            service="nginx",
         )

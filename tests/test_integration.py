@@ -1,18 +1,18 @@
 """End-to-end pipeline tests using the synthetic sample log fixture.
 
 Expected fixture data (tests/fixtures/auth.log.sample):
-  - 172.16.0.50   : 15 FAILED_PASSWORD events spread over 8 hours
-  - 10.10.10.5    : 12 INVALID_USER events within 6 minutes
-  - 192.168.1.100 : 25 FAILED_PASSWORD events within ~2.5 minutes (brute force)
-  - 10.0.0.5      : 2  FAILED_PASSWORD events (benign — below all thresholds)
+  - 198.51.100.50   : 15 FAILED_PASSWORD events spread over 8 hours
+  - 203.0.113.5    : 12 INVALID_USER events within 6 minutes
+  - 192.0.2.100 : 25 FAILED_PASSWORD events within ~2.5 minutes (brute force)
+  - 192.0.2.5      : 2  FAILED_PASSWORD events (benign — below all thresholds)
   Total parsed    : 54 events  (2 "Accepted" lines are not parsed)
 
 Expected detections:
-  BruteForceDetector   → 192.168.1.100  (CRITICAL, 25 in window)
-  RepeatedAuthDetector → 192.168.1.100  (HIGH,   25 ≥ 20)
-                       → 172.16.0.50    (MEDIUM, 15 ≥ 10 < 20)
-                       → 10.10.10.5     (MEDIUM, 12 ≥ 10 < 20)
-  InvalidUserDetector  → 10.10.10.5     (HIGH,   12 ≥ 10)
+  BruteForceDetector   → 192.0.2.100  (CRITICAL, 25 in window)
+  RepeatedAuthDetector → 192.0.2.100  (HIGH,   25 ≥ 20)
+                       → 198.51.100.50    (MEDIUM, 15 ≥ 10 < 20)
+                       → 203.0.113.5     (MEDIUM, 12 ≥ 10 < 20)
+  InvalidUserDetector  → 203.0.113.5     (HIGH,   12 ≥ 10)
   Total findings       : 5
 """
 
@@ -84,26 +84,26 @@ class TestDetections:
     def test_benign_ip_not_flagged(self, sample_auth_log, tmp_path):
         data, _ = _run(sample_auth_log, tmp_path)
         flagged = {s["ip"] for s in data["ip_risk_scores"]}
-        assert "10.0.0.5" not in flagged
+        assert "192.0.2.5" not in flagged
 
     def test_brute_force_ip_is_top_scored(self, sample_auth_log, tmp_path):
         data, _ = _run(sample_auth_log, tmp_path)
-        assert data["ip_risk_scores"][0]["ip"] == "192.168.1.100"
+        assert data["ip_risk_scores"][0]["ip"] == "192.0.2.100"
 
     def test_brute_force_ip_risk_label_high_or_critical(self, sample_auth_log, tmp_path):
         data, _ = _run(sample_auth_log, tmp_path)
-        top = next(s for s in data["ip_risk_scores"] if s["ip"] == "192.168.1.100")
+        top = next(s for s in data["ip_risk_scores"] if s["ip"] == "192.0.2.100")
         assert top["risk_label"] in ("HIGH", "CRITICAL")
 
     def test_invalid_user_ip_is_flagged(self, sample_auth_log, tmp_path):
         data, _ = _run(sample_auth_log, tmp_path)
         flagged = {s["ip"] for s in data["ip_risk_scores"]}
-        assert "10.10.10.5" in flagged
+        assert "203.0.113.5" in flagged
 
     def test_slow_spray_ip_is_flagged(self, sample_auth_log, tmp_path):
         data, _ = _run(sample_auth_log, tmp_path)
         flagged = {s["ip"] for s in data["ip_risk_scores"]}
-        assert "172.16.0.50" in flagged
+        assert "198.51.100.50" in flagged
 
 
 class TestJsonSchema:

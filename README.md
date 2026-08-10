@@ -80,7 +80,7 @@ If those names already exist and `--overwrite` is not set, UTC-timestamped filen
 
 ### HTML investigation report (offline)
 
-Opens without CDN/JS/font downloads. Sections include executive summary, metadata, timeline, severity distribution, suspicious IPs, findings, MITRE context, evidence, recommendations, parser warnings, limitations, and disclaimer.
+Opens without CDN/JS/font downloads. Wide tables use an accessible horizontal scroll region so IPs, detector names, and MITRE badges stay readable on narrow viewports. Sections include executive summary, metadata, timeline (Source Risk = highest finding severity for that IP), severity distribution, suspicious IPs, findings, MITRE context, evidence, recommendations, parser warnings, limitations, and disclaimer.
 
 ### JSON investigation schema (`schema_version: "1.0"`)
 

@@ -47,9 +47,11 @@ class InvalidUserDetector(Detector):
                     ),
                     evidence=[e.raw_line for e in ip_events[:10]],
                     recommendation=(
-                        "Set `AllowUsers` in /etc/ssh/sshd_config to restrict valid accounts. "
-                        "Enforce key-only authentication (`PasswordAuthentication no`) "
-                        "and consider port-knocking to hide the SSH service."
+                        "After validating the activity, restrict SSH account exposure "
+                        "(for example `AllowUsers`) and prefer key-only authentication "
+                        "(`PasswordAuthentication no`) where operationally safe. Avoid "
+                        "changes that may lock out administrators without a recovery path; "
+                        "port-knocking is optional and environment-dependent."
                     ),
                 )
             )

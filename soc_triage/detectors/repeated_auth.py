@@ -45,8 +45,10 @@ class RepeatedAuthDetector(Detector):
                     description=f"{count} total authentication failures across the log period",
                     evidence=[e.raw_line for e in ip_events[:10]],
                     recommendation=(
-                        "Add IP to a persistent blocklist. Review account lockout policy "
-                        "and enforce key-only SSH authentication (`PasswordAuthentication no`)."
+                        "Validate the source before containment. If confirmed abusive, "
+                        "apply a persistent blocklist per incident-response policy. "
+                        "Review account lockout settings and key-only SSH "
+                        "(`PasswordAuthentication no`) carefully to avoid operational lockouts."
                     ),
                 )
             )

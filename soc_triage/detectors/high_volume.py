@@ -73,8 +73,9 @@ class HighVolumeDetector(Detector):
                     ),
                     evidence=[e.raw_line for e in worst_window[:10]],
                     recommendation=(
-                        "Rate-limit this IP at the load balancer or WAF. "
-                        "Consider adding it to a deny list if traffic is malicious."
+                        "Validate whether the traffic is expected. If confirmed abusive, "
+                        "rate-limit at the load balancer or WAF per organisational policy; "
+                        "deny-listing should follow analyst confirmation."
                     ),
                 )
             )

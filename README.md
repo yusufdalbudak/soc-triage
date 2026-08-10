@@ -102,7 +102,7 @@ Opens without CDN/JS/font downloads. Sections include executive summary, metadat
 
 ![SOC investigation report preview](docs/assets/investigation-report-preview.png)
 
-Preview generated from the synthetic auth sample (`data/sample_logs/auth.log.sample`) using RFC 5737 documentation IPs only. Runtime `reports/` output remains git-ignored.
+Preview generated from the synthetic auth sample using the live `investigate` pipeline (RFC 5737 documentation IPs; `log_file` metadata is basename-only). Runtime `reports/` output remains git-ignored.
 
 ---
 

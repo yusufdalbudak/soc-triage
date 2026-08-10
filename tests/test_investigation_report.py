@@ -1,6 +1,8 @@
 """Investigation HTML/JSON report generation and security tests."""
 
+import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -60,6 +62,98 @@ def test_json_report_is_valid(sample_auth_log, tmp_path):
         assert key in loaded
     assert html_path.exists()
     assert report["meta"]["offline"] is True
+
+
+def test_json_report_omits_absolute_local_paths(sample_auth_log, tmp_path):
+    cfg, events, findings, warnings = _pipeline(sample_auth_log)
+    _, _, json_path = run_investigation(
+        log_file=sample_auth_log,
+        log_type="auth",
+        events=events,
+        findings=findings,
+        warnings=warnings,
+        config=cfg,
+        output_dir=tmp_path,
+        overwrite=True,
+        now=datetime(2026, 8, 10, tzinfo=timezone.utc),
+    )
+    text = json_path.read_text(encoding="utf-8")
+    data = json.loads(text)
+    assert data["meta"]["log_file"] == sample_auth_log.name
+    assert "/" not in data["meta"]["log_file"]
+    assert "\\" not in data["meta"]["log_file"]
+    assert str(sample_auth_log.resolve()) not in text
+    assert "/Users/" not in text
+    assert "/home/" not in text
+    assert re.search(r"/private/var/|/private/tmp/", text) is None
+
+
+def test_html_report_omits_absolute_local_paths(sample_auth_log, tmp_path):
+    cfg, events, findings, warnings = _pipeline(sample_auth_log)
+    _, html_path, _ = run_investigation(
+        log_file=sample_auth_log,
+        log_type="auth",
+        events=events,
+        findings=findings,
+        warnings=warnings,
+        config=cfg,
+        output_dir=tmp_path,
+        overwrite=True,
+        now=datetime(2026, 8, 10, tzinfo=timezone.utc),
+    )
+    text = html_path.read_text(encoding="utf-8")
+    assert sample_auth_log.name in text
+    assert str(sample_auth_log.resolve()) not in text
+    assert "/Users/" not in text
+    assert "/home/" not in text
+
+
+def test_log_file_meta_is_basename_only(tmp_path):
+    log = tmp_path / "nested" / "auth.log.sample"
+    log.parent.mkdir(parents=True)
+    log.write_text(
+        "Jan 15 03:22:01 server sshd[1]: Failed password for root from 192.0.2.1 port 1 ssh2\n"
+    )
+    report = build_investigation_report(
+        log_file=log,
+        log_type="auth",
+        events=[],
+        findings=[],
+        warnings=[],
+        config=TriageConfig(),
+        now=datetime(2026, 8, 10, tzinfo=timezone.utc),
+    )
+    assert report["meta"]["log_file"] == "auth.log.sample"
+    assert report["meta"]["log_file"] == log.name
+
+
+def test_log_file_sha256_is_deterministic_and_correct(tmp_path):
+    log = tmp_path / "sample.log"
+    payload = b"synthetic-log-bytes-for-hash\n"
+    log.write_bytes(payload)
+    expected = hashlib.sha256(payload).hexdigest()
+
+    report_a = build_investigation_report(
+        log_file=log,
+        log_type="auth",
+        events=[],
+        findings=[],
+        warnings=[],
+        config=TriageConfig(),
+        now=datetime(2026, 8, 10, tzinfo=timezone.utc),
+    )
+    report_b = build_investigation_report(
+        log_file=log,
+        log_type="auth",
+        events=[],
+        findings=[],
+        warnings=[],
+        config=TriageConfig(),
+        now=datetime(2026, 8, 10, tzinfo=timezone.utc),
+    )
+    assert report_a["meta"]["log_file_sha256"] == expected
+    assert report_b["meta"]["log_file_sha256"] == expected
+    assert report_a["meta"]["log_file_size_bytes"] == len(payload)
 
 
 def test_empty_log_generates_valid_report(tmp_path):

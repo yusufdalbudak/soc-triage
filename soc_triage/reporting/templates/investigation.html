@@ -186,6 +186,8 @@
       <dl class="meta-grid">
         <div><dt>Run timestamp (UTC)</dt><dd>{{ report.meta.run_timestamp }}</dd></div>
         <div><dt>Log file</dt><dd><code>{{ report.meta.log_file }}</code></dd></div>
+        <div><dt>Log size (bytes)</dt><dd>{{ report.meta.log_file_size_bytes if report.meta.log_file_size_bytes is not none else "—" }}</dd></div>
+        <div><dt>Log SHA-256</dt><dd><code>{{ report.meta.log_file_sha256 or "—" }}</code></dd></div>
         <div><dt>Log type</dt><dd>{{ report.meta.log_type }}</dd></div>
         <div><dt>Tool / version</dt><dd>{{ report.meta.tool }} {{ report.meta.version }}</dd></div>
         <div><dt>Schema</dt><dd>{{ report.schema_version }}</dd></div>

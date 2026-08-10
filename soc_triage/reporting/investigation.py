@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections import Counter
 from datetime import datetime, timezone
@@ -21,6 +22,7 @@ from soc_triage.reporting.sanitize import redact_text, redact_value
 from soc_triage.scoring.risk import SuspiciousEntityRisk, score_suspicious_entities
 
 SCHEMA_VERSION = "1.0"
+_CHUNK_SIZE = 1024 * 1024
 
 _LIMITATIONS = [
     "Analysis is passive and read-only; no enrichment APIs were queried.",
@@ -64,6 +66,26 @@ def _summarize_evidence_line(raw: str) -> str:
     if len(text) > 160:
         return text[:160] + "…"
     return text
+
+
+def _log_file_integrity(log_file: Path) -> tuple[int | None, str | None]:
+    """Return (size_bytes, sha256_hex) using streaming reads; never load whole file."""
+    try:
+        size = log_file.stat().st_size
+    except OSError:
+        return None, None
+
+    digest = hashlib.sha256()
+    try:
+        with log_file.open("rb") as handle:
+            while True:
+                chunk = handle.read(_CHUNK_SIZE)
+                if not chunk:
+                    break
+                digest.update(chunk)
+    except OSError:
+        return size, None
+    return size, digest.hexdigest()
 
 
 def _timeline_rows(
@@ -156,12 +178,16 @@ def build_investigation_report(
 
     severity_counts = Counter(str(f.severity) for f in findings)
     mitre_context = _unique_mitre_context(findings, mappings)
+    size_bytes, sha256_hex = _log_file_integrity(log_file)
 
     report = {
         "schema_version": SCHEMA_VERSION,
         "meta": {
             "run_timestamp": clock.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "log_file": str(log_file.resolve()),
+            # Basename only — never disclose absolute local filesystem paths.
+            "log_file": log_file.name,
+            "log_file_size_bytes": size_bytes,
+            "log_file_sha256": sha256_hex,
             "log_type": log_type,
             "total_events_parsed": len(events),
             "tool": "soc-triage",

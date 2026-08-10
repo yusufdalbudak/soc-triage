@@ -68,6 +68,14 @@ class TestHighVolumeDetector:
         findings = HighVolumeDetector(cfg).detect(high_volume_events)
         assert findings[0].detector_name == "HighVolumeDetector"
 
+    def test_recommendation_is_validation_first(self, high_volume_events):
+        cfg = TriageConfig()
+        findings = HighVolumeDetector(cfg).detect(high_volume_events)
+        rec = findings[0].recommendation
+        assert "Validate" in rec
+        assert "immediately" not in rec.lower()
+        assert "organisational policy" in rec or "organizational policy" in rec
+
     def test_events_outside_window_not_counted(self):
         """Events spaced 70 s apart should never reach 100 in a 5-min window."""
         cfg = TriageConfig()
@@ -183,6 +191,14 @@ class TestEndpointProbingDetector:
         cfg = TriageConfig()
         findings = EndpointProbingDetector(cfg).detect(probing_events)
         assert all(f.detector_name == "EndpointProbingDetector" for f in findings)
+
+    def test_recommendations_are_validation_first(self, probing_events):
+        cfg = TriageConfig()
+        findings = EndpointProbingDetector(cfg).detect(probing_events)
+        joined = " ".join(f.recommendation for f in findings)
+        assert "Block at WAF" not in joined
+        assert "Validate" in joined or "Investigate" in joined
+        assert "policy" in joined.lower()
 
     def test_events_outside_window_not_counted(self):
         """404s spaced 150 s apart should not reach threshold in 10-min window."""

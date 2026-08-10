@@ -82,8 +82,9 @@ class EndpointProbingDetector(Detector):
                         ),
                         evidence=[e.raw_line for e in events_404[:10]],
                         recommendation=(
-                            "This IP is likely scanning for vulnerable endpoints. "
-                            "Block at WAF and review web application access controls."
+                            "Validate the access pattern. If confirmed malicious scanning, "
+                            "contain at the WAF per incident-response policy and review "
+                            "web application access controls."
                         ),
                     )
                 )
@@ -102,8 +103,9 @@ class EndpointProbingDetector(Detector):
                         ),
                         evidence=[e.raw_line for e in worst_window[:10]],
                         recommendation=(
-                            "High path diversity indicates directory enumeration or fuzzing. "
-                            "Investigate the access pattern and consider blocking the IP."
+                            "High path diversity may indicate enumeration or fuzzing. "
+                            "Investigate the access pattern before containment; block or "
+                            "rate-limit only if confirmed malicious per organisational policy."
                         ),
                     )
                 )

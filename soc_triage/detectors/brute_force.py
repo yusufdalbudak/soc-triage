@@ -79,8 +79,10 @@ class BruteForceDetector(Detector):
                     ),
                     evidence=[e.raw_line for e in worst_window[:10]],
                     recommendation=(
-                        "Block this IP immediately: `sudo ufw deny from <ip> to any`. "
-                        "Enable fail2ban with sshd jail and an aggressive bantime."
+                        "Validate the source and, if confirmed malicious, block or contain "
+                        "it according to the organisation's incident-response policy. "
+                        "If using fail2ban or equivalent, tune jails carefully to avoid "
+                        "locking out legitimate users."
                     ),
                 )
             )

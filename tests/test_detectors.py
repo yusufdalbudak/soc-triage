@@ -85,6 +85,9 @@ class TestBruteForceDetector:
     def test_finding_has_recommendation(self, brute_force_events):
         findings = BruteForceDetector(TriageConfig()).detect(brute_force_events)
         assert findings[0].recommendation != ""
+        assert "Block this IP immediately" not in findings[0].recommendation
+        assert "Validate the source" in findings[0].recommendation
+        assert "incident-response policy" in findings[0].recommendation
 
     def test_source_ip_in_finding(self, brute_force_events):
         findings = BruteForceDetector(TriageConfig()).detect(brute_force_events)
@@ -153,6 +156,8 @@ class TestRepeatedAuthDetector:
     def test_finding_has_recommendation(self, slow_spray_events):
         findings = RepeatedAuthDetector(TriageConfig()).detect(slow_spray_events)
         assert findings[0].recommendation != ""
+        assert "Validate the source" in findings[0].recommendation
+        assert "immediately" not in findings[0].recommendation.lower()
 
 
 # ---------------------------------------------------------------------------
@@ -204,3 +209,5 @@ class TestInvalidUserDetector:
     def test_finding_has_recommendation(self, invalid_user_events):
         findings = InvalidUserDetector(TriageConfig()).detect(invalid_user_events)
         assert findings[0].recommendation != ""
+        assert "After validating" in findings[0].recommendation
+        assert "lock out administrators" in findings[0].recommendation

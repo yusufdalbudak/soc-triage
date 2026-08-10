@@ -344,3 +344,119 @@ def test_no_silent_overwrite(tmp_path):
     assert html2.name != "investigation-report.html"
     assert (tmp_path / "investigation-report.html").read_text(encoding="utf-8")
     assert html2.exists() and json2.exists()
+
+
+def test_html_includes_responsive_table_scroll_wrappers(sample_auth_log, tmp_path):
+    cfg, events, findings, warnings = _pipeline(sample_auth_log)
+    _, html_path, _ = run_investigation(
+        log_file=sample_auth_log,
+        log_type="auth",
+        events=events,
+        findings=findings,
+        warnings=warnings,
+        config=cfg,
+        output_dir=tmp_path,
+        overwrite=True,
+        now=datetime(2026, 8, 10, tzinfo=timezone.utc),
+    )
+    html = html_path.read_text(encoding="utf-8")
+    assert 'class="table-scroll"' in html
+    assert "overflow-x: auto" in html
+    assert 'class="cell-ip"' in html
+    assert 'class="cell-wrap"' in html
+    assert 'class="cell-detector"' in html
+    assert html.count('class="table-scroll"') >= 5
+
+
+def test_timeline_column_labelled_source_risk_not_event_severity(tmp_path):
+    """Timeline severity is highest finding severity for the source IP."""
+    events = [
+        LogEvent(
+            timestamp=datetime(2024, 1, 15, 1, 0, 0),
+            source_ip="192.0.2.10",
+            username="root",
+            event_type=EventType.FAILED_PASSWORD,
+            raw_line="x",
+            line_number=1,
+        ),
+        LogEvent(
+            timestamp=datetime(2024, 1, 15, 1, 0, 1),
+            source_ip="192.0.2.99",
+            username="nobody",
+            event_type=EventType.FAILED_PASSWORD,
+            raw_line="y",
+            line_number=2,
+        ),
+    ]
+    findings = [
+        Finding(
+            severity=Severity.CRITICAL,
+            detector_name="BruteForceDetector",
+            source_ip="192.0.2.10",
+            description="burst",
+            evidence=["x"],
+            recommendation="Validate the source before acting.",
+        )
+    ]
+    (tmp_path / "t.log").write_text("x\n")
+    report = build_investigation_report(
+        log_file=tmp_path / "t.log",
+        log_type="auth",
+        events=events,
+        findings=findings,
+        warnings=[],
+        config=TriageConfig(),
+        now=datetime(2026, 8, 10, tzinfo=timezone.utc),
+    )
+    by_ip = {row["source_ip"]: row["severity"] for row in report["timeline"]}
+    assert by_ip["192.0.2.10"] == "CRITICAL"
+    assert by_ip["192.0.2.99"] == "INFO"
+
+    html = render_html_report(report)
+    assert "<th>Source Risk</th>" in html
+    assert 'data-label="Source Risk"' in html
+    assert "highest finding severity associated with that source IP" in html
+    # Findings / severity-distribution tables may still say Severity; timeline must not.
+    timeline_section = html.split("3. Incident Timeline", 1)[1].split(
+        "4. Severity Distribution", 1
+    )[0]
+    assert "<th>Source Risk</th>" in timeline_section
+    assert "<th>Severity</th>" not in timeline_section
+    assert "Source Risk" in timeline_section
+
+
+def test_defensive_guidance_requires_analyst_validation(sample_auth_log):
+    cfg, events, findings, _warnings = _pipeline(sample_auth_log)
+    assert findings, "sample auth log should produce findings"
+    joined = " ".join(f.recommendation for f in findings)
+    assert "Block this IP immediately" not in joined
+    assert "Validate" in joined or "validating" in joined.lower()
+    # Concrete hardening still allowed, but not as unconditional first-step orders.
+    for finding in findings:
+        assert finding.recommendation.strip()
+        assert "immediately" not in finding.recommendation.lower()
+
+
+def test_html_report_uses_validation_first_guidance(sample_auth_log, tmp_path):
+    cfg, events, findings, warnings = _pipeline(sample_auth_log)
+    report, html_path, json_path = run_investigation(
+        log_file=sample_auth_log,
+        log_type="auth",
+        events=events,
+        findings=findings,
+        warnings=warnings,
+        config=cfg,
+        output_dir=tmp_path,
+        overwrite=True,
+        now=datetime(2026, 8, 10, tzinfo=timezone.utc),
+    )
+    html = html_path.read_text(encoding="utf-8")
+    data = json.loads(json_path.read_text(encoding="utf-8"))
+    assert "Block this IP immediately" not in html
+    assert "Block this IP immediately" not in json.dumps(data)
+    assert any(
+        "Validate" in action or "validat" in action.lower()
+        for action in report["recommended_actions"]
+    )
+    assert data["schema_version"] == "1.0"
+    assert data["meta"]["version"] == "0.3.1"

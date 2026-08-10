@@ -26,6 +26,7 @@
       color: var(--ink);
       background: linear-gradient(180deg, #e8eef7 0%, var(--bg) 220px);
       line-height: 1.45;
+      overflow-x: hidden;
     }
     header.hero {
       background: linear-gradient(135deg, var(--navy) 0%, var(--navy-mid) 100%);
@@ -62,6 +63,7 @@
       border: 1px solid var(--border);
       margin: 0 0 1rem;
       padding: 1rem 1.1rem 1.15rem;
+      overflow-x: hidden;
     }
     section h2 {
       margin: 0 0 0.75rem;
@@ -79,23 +81,51 @@
       padding: 0.6rem 0.8rem;
       background: #eef3fa;
     }
+    .table-scroll {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 0 0 0.25rem;
+    }
+    .table-scroll:focus {
+      outline: 2px solid var(--navy-mid);
+      outline-offset: 2px;
+    }
     table {
       width: 100%;
       border-collapse: collapse;
       font-size: 0.9rem;
     }
+    table.table-compact { min-width: 18rem; }
+    table.table-timeline { min-width: 36rem; }
+    table.table-entities { min-width: 40rem; }
+    table.table-findings { min-width: 44rem; }
+    table.table-mitre { min-width: 48rem; }
     th, td {
       text-align: left;
       padding: 0.45rem 0.5rem;
       border-bottom: 1px solid var(--border);
       vertical-align: top;
-      word-break: break-word;
     }
     th {
       color: var(--navy);
       font-size: 0.78rem;
       text-transform: uppercase;
       letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+    .cell-nowrap,
+    .cell-ip,
+    .cell-detector,
+    .cell-id,
+    .cell-badge {
+      white-space: nowrap;
+    }
+    .cell-wrap {
+      white-space: normal;
+      overflow-wrap: break-word;
+      word-break: normal;
     }
     .sev {
       display: inline-block;
@@ -105,6 +135,7 @@
       font-weight: 700;
       padding: 0.15rem 0.4rem;
       color: #fff;
+      white-space: nowrap;
     }
     .sev-CRITICAL, .sev-critical { background: var(--critical); }
     .sev-HIGH, .sev-high { background: var(--high); }
@@ -118,6 +149,7 @@
       border: 1px solid var(--border);
       color: var(--muted);
       margin-right: 0.25rem;
+      white-space: nowrap;
     }
     ul.plain { margin: 0.25rem 0 0; padding-left: 1.2rem; }
     code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85em; }
@@ -128,8 +160,20 @@
       font-size: 0.92rem;
     }
     .meta-grid dt { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
-    .meta-grid dd { margin: 0 0 0.5rem; }
+    .meta-grid dd { margin: 0 0 0.5rem; overflow-wrap: break-word; }
     @media (max-width: 700px) {
+      .wrap { padding: 1rem; }
+      .table-scroll {
+        /* Keep horizontal scroll for wide tables; avoid page-level overflow. */
+        overflow-x: auto;
+      }
+      table.table-compact,
+      table.table-timeline,
+      table.table-entities,
+      table.table-findings,
+      table.table-mitre {
+        min-width: 0;
+      }
       table, thead, tbody, th, td, tr { display: block; }
       thead { display: none; }
       tr { border-bottom: 1px solid var(--border); margin-bottom: 0.75rem; padding-bottom: 0.5rem; }
@@ -141,11 +185,34 @@
         color: var(--muted);
         text-transform: uppercase;
       }
+      .cell-wrap { white-space: normal; }
+      /* IPs / IDs / badges stay intact; long prose still wraps. */
+      .cell-ip, .cell-detector, .cell-id, .cell-badge, .cell-nowrap {
+        white-space: nowrap;
+        max-width: 100%;
+        overflow-x: auto;
+      }
     }
     @media print {
-      body { background: #fff; }
+      body { background: #fff; overflow-x: visible; }
       header.hero { background: var(--navy); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      section, .card { break-inside: avoid; }
+      section, .card { break-inside: avoid; overflow-x: visible; }
+      .table-scroll { overflow: visible; }
+      table.table-compact,
+      table.table-timeline,
+      table.table-entities,
+      table.table-findings,
+      table.table-mitre {
+        min-width: 0;
+        width: 100%;
+      }
+      .cell-ip, .cell-detector, .cell-id, .cell-badge, .cell-nowrap {
+        white-space: nowrap;
+      }
+      .cell-wrap {
+        white-space: normal;
+        overflow-wrap: break-word;
+      }
     }
   </style>
 </head>
@@ -203,158 +270,170 @@
         (limit {{ report.summary.timeline_limit }}).
         {% if report.summary.timeline_truncated %}Timeline truncated for report size control.{% endif %}
         Events without parseable timestamps appear last.
+        <strong>Source Risk</strong> is the highest finding severity associated with that source IP
+        (not a per-event severity). Sources without findings show INFO.
       </p>
-      <table>
-        <thead>
-          <tr>
-            <th>Timestamp</th>
-            <th>Source IP</th>
-            <th>Event</th>
-            <th>Target/Path</th>
-            <th>Severity</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for row in report.timeline %}
-          <tr>
-            <td data-label="Timestamp">{{ row.timestamp or "—" }}</td>
-            <td data-label="Source IP">{{ row.source_ip }}</td>
-            <td data-label="Event">{{ row.event }}</td>
-            <td data-label="Target/Path">{{ row.target_or_path or "—" }}</td>
-            <td data-label="Severity"><span class="sev sev-{{ row.severity }}">{{ row.severity }}</span></td>
-          </tr>
-          {% else %}
-          <tr><td colspan="5">No timeline events.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Incident timeline">
+        <table class="table-timeline">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Source IP</th>
+              <th>Event</th>
+              <th>Target/Path</th>
+              <th>Source Risk</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in report.timeline %}
+            <tr>
+              <td data-label="Timestamp" class="cell-nowrap">{{ row.timestamp or "—" }}</td>
+              <td data-label="Source IP" class="cell-ip">{{ row.source_ip }}</td>
+              <td data-label="Event" class="cell-wrap">{{ row.event }}</td>
+              <td data-label="Target/Path" class="cell-wrap">{{ row.target_or_path or "—" }}</td>
+              <td data-label="Source Risk" class="cell-badge"><span class="sev sev-{{ row.severity }}">{{ row.severity }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5">No timeline events.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section>
       <h2>4. Severity Distribution</h2>
-      <table>
-        <thead><tr><th>Severity</th><th>Count</th></tr></thead>
-        <tbody>
-          {% for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW"] %}
-          <tr>
-            <td data-label="Severity"><span class="sev sev-{{ sev }}">{{ sev }}</span></td>
-            <td data-label="Count">{{ report.summary.findings_by_severity[sev] }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Severity distribution">
+        <table class="table-compact">
+          <thead><tr><th>Severity</th><th>Count</th></tr></thead>
+          <tbody>
+            {% for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW"] %}
+            <tr>
+              <td data-label="Severity" class="cell-badge"><span class="sev sev-{{ sev }}">{{ sev }}</span></td>
+              <td data-label="Count" class="cell-nowrap">{{ report.summary.findings_by_severity[sev] }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section>
       <h2>5. Suspicious Source IPs</h2>
       <p class="note">Explainable 0–100 triage scores with component breakdown. Not a maliciousness probability.</p>
-      <table>
-        <thead>
-          <tr>
-            <th>Source IP</th>
-            <th>Score</th>
-            <th>Level</th>
-            <th>Breakdown</th>
-            <th>Notes</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for entity in report.risk_entities %}
-          <tr>
-            <td data-label="Source IP">{{ entity.source_ip }}</td>
-            <td data-label="Score">{{ entity.risk_score }}</td>
-            <td data-label="Level"><span class="sev sev-{{ entity.risk_level }}">{{ entity.risk_level }}</span></td>
-            <td data-label="Breakdown">
-              severity={{ entity.score_breakdown.severity }},
-              frequency={{ entity.score_breakdown.frequency }},
-              accounts={{ entity.score_breakdown.account_targeting }},
-              diversity={{ entity.score_breakdown.detection_diversity }},
-              burst={{ entity.score_breakdown.burst_intensity }}
-            </td>
-            <td data-label="Notes">
-              {% if entity.low_data_confidence %}<span class="badge">low data confidence</span>{% endif %}
-              {{ entity.analyst_note }}
-            </td>
-          </tr>
-          {% else %}
-          <tr><td colspan="5">No suspicious entities scored.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Suspicious source IPs">
+        <table class="table-entities">
+          <thead>
+            <tr>
+              <th>Source IP</th>
+              <th>Score</th>
+              <th>Level</th>
+              <th>Breakdown</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for entity in report.risk_entities %}
+            <tr>
+              <td data-label="Source IP" class="cell-ip">{{ entity.source_ip }}</td>
+              <td data-label="Score" class="cell-nowrap">{{ entity.risk_score }}</td>
+              <td data-label="Level" class="cell-badge"><span class="sev sev-{{ entity.risk_level }}">{{ entity.risk_level }}</span></td>
+              <td data-label="Breakdown" class="cell-wrap">
+                severity={{ entity.score_breakdown.severity }},
+                frequency={{ entity.score_breakdown.frequency }},
+                accounts={{ entity.score_breakdown.account_targeting }},
+                diversity={{ entity.score_breakdown.detection_diversity }},
+                burst={{ entity.score_breakdown.burst_intensity }}
+              </td>
+              <td data-label="Notes" class="cell-wrap">
+                {% if entity.low_data_confidence %}<span class="badge">low data confidence</span>{% endif %}
+                {{ entity.analyst_note }}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5">No suspicious entities scored.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section>
       <h2>6. Detection Findings</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Severity</th>
-            <th>Detector</th>
-            <th>Source IP</th>
-            <th>Description</th>
-            <th>Recommendation</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for f in report.findings %}
-          <tr>
-            <td data-label="Severity"><span class="sev sev-{{ f.severity }}">{{ f.severity }}</span></td>
-            <td data-label="Detector">{{ f.detector }}</td>
-            <td data-label="Source IP">{{ f.source_ip }}</td>
-            <td data-label="Description">{{ f.description }}</td>
-            <td data-label="Recommendation">{{ f.recommendation }}</td>
-          </tr>
-          {% else %}
-          <tr><td colspan="5">No findings.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Detection findings">
+        <table class="table-findings">
+          <thead>
+            <tr>
+              <th>Severity</th>
+              <th>Detector</th>
+              <th>Source IP</th>
+              <th>Description</th>
+              <th>Recommendation</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for f in report.findings %}
+            <tr>
+              <td data-label="Severity" class="cell-badge"><span class="sev sev-{{ f.severity }}">{{ f.severity }}</span></td>
+              <td data-label="Detector" class="cell-detector">{{ f.detector }}</td>
+              <td data-label="Source IP" class="cell-ip">{{ f.source_ip }}</td>
+              <td data-label="Description" class="cell-wrap">{{ f.description }}</td>
+              <td data-label="Recommendation" class="cell-wrap">{{ f.recommendation }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5">No findings.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section>
       <h2>7. MITRE ATT&amp;CK Context</h2>
       <p class="disclaimer">{{ report.mitre_disclaimer }}</p>
-      <table>
-        <thead>
-          <tr>
-            <th>Detection</th>
-            <th>Technique</th>
-            <th>Tactic</th>
-            <th>Type</th>
-            <th>Confidence</th>
-            <th>Rationale</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for m in report.mitre_context %}
-          <tr>
-            <td data-label="Detection">{{ m.detection_key }}</td>
-            <td data-label="Technique">
-              {% if m.technique_id %}{{ m.technique_id }} — {{ m.technique_name }}{% else %}— (no technique asserted){% endif %}
-            </td>
-            <td data-label="Tactic">{{ m.tactic or "—" }}</td>
-            <td data-label="Type"><span class="badge">{{ m.mapping_type }}</span></td>
-            <td data-label="Confidence">{{ m.confidence }}</td>
-            <td data-label="Rationale">{{ m.rationale }}</td>
-          </tr>
-          {% else %}
-          <tr><td colspan="6">No MITRE context (no findings).</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="MITRE ATT and CK context">
+        <table class="table-mitre">
+          <thead>
+            <tr>
+              <th>Detection</th>
+              <th>Technique</th>
+              <th>Tactic</th>
+              <th>Type</th>
+              <th>Confidence</th>
+              <th>Rationale</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in report.mitre_context %}
+            <tr>
+              <td data-label="Detection" class="cell-detector">{{ m.detection_key }}</td>
+              <td data-label="Technique" class="cell-wrap">
+                {% if m.technique_id %}<span class="cell-id">{{ m.technique_id }}</span> — {{ m.technique_name }}{% else %}— (no technique asserted){% endif %}
+              </td>
+              <td data-label="Tactic" class="cell-nowrap">{{ m.tactic or "—" }}</td>
+              <td data-label="Type" class="cell-badge"><span class="badge">{{ m.mapping_type }}</span></td>
+              <td data-label="Confidence" class="cell-nowrap">{{ m.confidence }}</td>
+              <td data-label="Rationale" class="cell-wrap">{{ m.rationale }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6">No MITRE context (no findings).</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section>
       <h2>8. Evidence</h2>
       <p class="note">Evidence snippets are redacted summaries with line/context references where available. Full raw secrets are not included.</p>
       {% for item in report.evidence %}
-        <p><strong>{{ item.detector }}</strong> / {{ item.source_ip }}
+        <p><strong class="cell-detector">{{ item.detector }}</strong> / <span class="cell-ip">{{ item.source_ip }}</span>
           <span class="sev sev-{{ item.severity }}">{{ item.severity }}</span><br>
-          {{ item.summary }}
+          <span class="cell-wrap">{{ item.summary }}</span>
         </p>
         <ul class="plain">
           {% for snip in item.evidence_snippets %}
-          <li><code>{{ snip }}</code></li>
+          <li class="cell-wrap"><code>{{ snip }}</code></li>
           {% endfor %}
         </ul>
       {% else %}
@@ -366,7 +445,7 @@
       <h2>9. Recommended Defensive Actions</h2>
       <ul class="plain">
         {% for action in report.recommended_actions %}
-        <li>{{ action }}</li>
+        <li class="cell-wrap">{{ action }}</li>
         {% endfor %}
       </ul>
     </section>
@@ -374,17 +453,19 @@
     <section>
       <h2>10. Parser Warnings</h2>
       {% if report.parser_warnings %}
-      <table>
-        <thead><tr><th>Line</th><th>Reason</th></tr></thead>
-        <tbody>
-          {% for w in report.parser_warnings %}
-          <tr>
-            <td data-label="Line">{{ w.line_number }}</td>
-            <td data-label="Reason">{{ w.reason }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Parser warnings">
+        <table class="table-compact">
+          <thead><tr><th>Line</th><th>Reason</th></tr></thead>
+          <tbody>
+            {% for w in report.parser_warnings %}
+            <tr>
+              <td data-label="Line" class="cell-nowrap">{{ w.line_number }}</td>
+              <td data-label="Reason" class="cell-wrap">{{ w.reason }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
       {% else %}
       <p class="note">No parser warnings.</p>
       {% endif %}
@@ -394,7 +475,7 @@
       <h2>11. Analysis Limitations</h2>
       <ul class="limitations plain">
         {% for item in report.limitations %}
-        <li>{{ item }}</li>
+        <li class="cell-wrap">{{ item }}</li>
         {% endfor %}
       </ul>
     </section>

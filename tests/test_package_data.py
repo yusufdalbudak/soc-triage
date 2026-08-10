@@ -21,6 +21,10 @@ def test_template_and_mapping_available_in_editable_install():
     text = mapping.read_text(encoding="utf-8")
     assert "BruteForceDetector" in text
     assert "rationale" in text
+    html = template.read_text(encoding="utf-8")
+    assert "table-scroll" in html
+    assert "Source Risk" in html
+    assert "|safe" not in html
 
 
 @pytest.mark.slow
@@ -60,6 +64,8 @@ def test_wheel_install_exposes_assets_and_investigate_cli(tmp_path):
                 "m=resources.files('soc_triage').joinpath('enrichment','mitre_mappings.yaml');"
                 "t=resources.files('soc_triage').joinpath('reporting','templates','investigation.html');"
                 "assert m.is_file() and t.is_file();"
+                "html=t.read_text(encoding='utf-8');"
+                "assert 'table-scroll' in html and 'Source Risk' in html and '|safe' not in html;"
                 "print('assets-ok')"
             ),
         ],
